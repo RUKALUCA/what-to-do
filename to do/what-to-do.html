@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>What to do</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: "Microsoft YaHei", system-ui, sans-serif; background: #f4f5f7; margin: 0; padding: 30px 16px; color: #222; }
+  .wrap { max-width: 560px; margin: 0 auto; background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+  h1 { margin: 0 0 16px; font-size: 24px; }
+  .row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .row label { white-space: nowrap; }
+  input[type=text], input[type=number] { flex: 1; padding: 8px 10px; border: 1px solid #ccc; border-radius: 6px; font-size: 15px; }
+  input[type=number] { flex: 0 0 90px; }
+  .idx { width: 28px; text-align: right; color: #888; }
+  button { padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer; font-size: 15px; background: #e4e6ea; }
+  button:hover { filter: brightness(.95); }
+  .del { background: #fbe3e3; color: #c33; padding: 8px 10px; }
+  #go { width: 100%; margin-top: 16px; padding: 14px; font-size: 20px; font-weight: bold; background: #3b82f6; color: #fff; }
+  #result { margin-top: 18px; min-height: 60px; padding: 16px; border-radius: 8px; background: #f0f6ff; font-size: 22px; text-align: center; word-break: break-all; }
+  .hint { color: #888; font-size: 13px; margin-top: 8px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>What to do?</h1>
+  <div class="row">
+    <label for="n">列表数量 N：</label>
+    <input type="number" id="n" min="1" max="100" value="3">
+    <button id="add">+ 添加一条</button>
+  </div>
+  <div id="list"></div>
+  <button id="go">What to do</button>
+  <div id="result"></div>
+  <div class="hint" id="hint"></div>
+</div>
+
+<script>
+  const KEY = 'what-to-do-items';
+  let items = JSON.parse(localStorage.getItem(KEY) || 'null') || ['', '', ''];
+  const listEl = document.getElementById('list');
+  const nEl = document.getElementById('n');
+  const resultEl = document.getElementById('result');
+  const hintEl = document.getElementById('hint');
+
+  function save() { localStorage.setItem(KEY, JSON.stringify(items)); }
+
+  function render() {
+    nEl.value = items.length;
+    listEl.innerHTML = '';
+    items.forEach((text, i) => {
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.innerHTML = `<span class="idx">${i + 1}.</span>`;
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.placeholder = '第 ' + (i + 1) + ' 项内容';
+      input.value = text;
+      input.oninput = () => { items[i] = input.value; save(); };
+      const del = document.createElement('button');
+      del.className = 'del';
+      del.textContent = '删除';
+      del.onclick = () => {
+        if (items.length <= 1) return;
+        items.splice(i, 1); save(); render();
+      };
+      row.append(input, del);
+      listEl.appendChild(row);
+    });
+  }
+
+  nEl.onchange = () => {
+    let n = Math.max(1, Math.min(100, parseInt(nEl.value) || 1));
+    while (items.length < n) items.push('');
+    items.length = n;
+    save(); render();
+  };
+
+  document.getElementById('add').onclick = () => { items.push(''); save(); render(); };
+
+  // Rejection sampling keeps every index at exactly 1/N probability.
+  function randomIndex(n) {
+    const max = Math.floor(0x100000000 / n) * n;
+    const buf = new Uint32Array(1);
+    do { crypto.getRandomValues(buf); } while (buf[0] >= max);
+    return buf[0] % n;
+  }
+
+  document.getElementById('go').onclick = () => {
+    const n = items.length;
+    const i = randomIndex(n);
+    const text = items[i].trim();
+    resultEl.textContent = text ? text : `第 ${i + 1} 项（未填写内容）`;
+    hintEl.textContent = `从 ${n} 项中抽中第 ${i + 1} 项，每项概率 1/${n}`;
+  };
+
+  render();
+</script>
+</body>
+</html>
